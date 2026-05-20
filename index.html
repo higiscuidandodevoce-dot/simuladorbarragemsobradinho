@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+  <!-- PWA -->
+  <meta name="application-name" content="Sobradinho — Simulação">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sobradinho">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#07090f">
+  <meta name="msapplication-TileColor" content="#07090f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sobradinho — Simulação de Ruptura</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#07090f;--panel:#0c1019;--panel2:#111827;
+  --border:rgba(66,165,245,0.13);--border2:rgba(255,255,255,0.06);
+  --text:#d8e6f7;--muted:#4a6280;--accent:#2563eb;
+  --danger:#ef4444;--warn:#f59e0b;--safe:#22c55e;
+  --water:#1a5f96;--water2:#3b9de8;
+  --fd:'Bebas Neue',sans-serif;--fm:'Space Mono',monospace;--fb:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--fb);}
+.shell{display:flex;flex-direction:column;height:100vh;}
+
+/* ── TOPBAR ── */
+.topbar{
+  height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;border-bottom:1px solid var(--border);
+  background:linear-gradient(135deg,#070a10,#0b1225);
+}
+.tb-left{display:flex;align-items:center;gap:12px;}
+.tb-badge{background:var(--danger);color:#fff;font-family:var(--fm);font-size:9px;letter-spacing:2px;padding:3px 8px;border-radius:2px;animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tb-title{font-family:var(--fd);font-size:20px;letter-spacing:3px;color:#fff;}
+.tb-sub{font-size:10px;color:var(--muted);font-family:var(--fm);letter-spacing:1.5px;}
+.tb-timer{text-align:right;}
+.timer-v{font-family:var(--fm);font-size:26px;font-weight:700;color:var(--danger);letter-spacing:3px;}
+.timer-l{font-size:9px;color:var(--muted);font-family:var(--fm);}
+
+/* ── NAV TABS (3 abas) ── */
+.navtabs{height:44px;flex-shrink:0;display:flex;border-bottom:1px solid var(--border);background:var(--panel);}
+.ntab{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:var(--fm);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--muted);cursor:pointer;border:none;background:transparent;
+  border-bottom:2px solid transparent;transition:.25s;
+}
+.ntab:hover{color:var(--text);}
+.ntab.active{color:#fff;border-bottom-color:var(--accent);}
+.ntab-num{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:10px;transition:.25s;}
+.ntab.active .ntab-num{background:var(--accent);}
+
+/* ── SCREENS ── */
+.screens{flex:1;overflow:hidden;position:relative;}
+.screen{position:absolute;inset:0;display:none;animation:sIn .3s ease forwards;}
+.screen.active{display:flex;}
+@keyframes sIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════
+   TELA 1 — RUPTURA + LINHA DO TEMPO
+═══════════════════════════════════ */
+#s-ruptura{flex-direction:row;}
+
+.rup-map{flex:1;position:relative;overflow:hidden;background:#060a10;}
+.rup-map svg{width:100%;height:100%;}
+
+/* sidebar larga */
+.rup-sidebar{
+  width:340px;flex-shrink:0;background:var(--panel);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.rup-sidebar::-webkit-scrollbar{width:3px;}
+.rup-sidebar::-webkit-scrollbar-thumb{background:var(--border);}
+
+.sb-blk{padding:14px 16px;border-bottom:1px solid var(--border2);}
+.sb-lbl{font-family:var(--fm);font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+
+.phase-n{font-size:14px;font-weight:600;color:var(--text);transition:.4s;}
+.phase-n.red{color:var(--danger);}
+.phase-n.orange{color:var(--warn);}
+
+/* city list */
+.ci{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.ci-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:.4s;}
+.ci-name{font-size:12px;font-weight:500;flex:1;transition:.4s;}
+.ci-zone{font-size:9px;color:var(--muted);}
+.ci-st{font-size:9px;font-family:var(--fm);color:var(--muted);transition:.4s;white-space:nowrap;}
+.ci.hit .ci-dot{background:var(--danger);box-shadow:0 0 6px var(--danger);}
+.ci.hit .ci-name{color:var(--danger);}
+.ci.hit .ci-st{color:var(--danger);}
+
+/* TIMELINE INTEGRADA */
+.tl-track{position:relative;padding-left:20px;margin-top:2px;}
+.tl-track::before{content:'';position:absolute;left:7px;top:6px;bottom:6px;width:1px;background:rgba(255,255,255,.07);}
+.tl-item{position:relative;padding:0 0 12px 14px;opacity:.32;transition:opacity .5s,color .5s;}
+.tl-item.on{opacity:1;}
+.tl-item::before{
+  content:'';position:absolute;left:-6px;top:5px;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--muted);border:2px solid var(--panel);transition:.4s;
+}
+.tl-item.on.danger::before{background:var(--danger);box-shadow:0 0 6px var(--danger);}
+.tl-item.on.warn::before{background:var(--warn);}
+.tl-item.on.safe::before{background:var(--safe);}
+.tl-t{font-family:var(--fm);font-size:10px;color:var(--muted);margin-bottom:2px;transition:.4s;}
+.tl-item.on.danger .tl-t{color:var(--danger);}
+.tl-item.on.warn .tl-t{color:var(--warn);}
+.tl-item.on.safe .tl-t{color:var(--safe);}
+.tl-c{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px;}
+.tl-d{font-size:10px;color:var(--muted);line-height:1.5;}
+
+/* stats */
+.sr{display:flex;justify-content:space-between;align-items:center;padding:5px 0;}
+.sr-l{font-size:10px;color:var(--muted);font-family:var(--fm);}
+.sr-v{font-size:13px;font-weight:600;font-family:var(--fm);color:var(--text);}
+.sr-v.red{color:var(--danger);}
+.sr-v.green{color:var(--safe);}
+
+.prog{height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;margin-top:6px;}
+.prog-f{height:100%;background:linear-gradient(90deg,var(--water2),var(--danger));width:0%;transition:width .6s;}
+
+.btn-row{display:flex;gap:6px;padding:14px 16px;}
+.btn{padding:10px 16px;border:none;border-radius:4px;font-family:var(--fm);font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:.2s;font-weight:700;}
+.btn-d{background:var(--danger);color:#fff;}
+.btn-d:hover{background:#f87171;}
+.btn-r{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-r:hover{color:var(--text);}
+
+/* notif */
+.notif{
+  position:absolute;top:14px;left:50%;transform:translateX(-50%) translateY(-70px);
+  background:var(--danger);color:#fff;padding:9px 20px;border-radius:4px;
+  font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:700;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1);z-index:50;white-space:nowrap;
+}
+.notif.show{transform:translateX(-50%) translateY(0);}
+.vlbl{position:absolute;top:10px;left:10px;font-family:var(--fm);font-size:8px;letter-spacing:2px;color:var(--muted);background:rgba(6,9,16,.85);border:1px solid var(--border);border-radius:3px;padding:3px 8px;}
+
+/* flood waves */
+.fw{opacity:0;transition:opacity 1.2s ease;}
+.fw.on{opacity:1;animation:fpulse 2.5s ease-in-out infinite;}
+@keyframes fpulse{0%,100%{opacity:.65}50%{opacity:1}}
+
+/* ═══════════════════════════════════
+   TELA 2 — PROFUNDIDADE
+═══════════════════════════════════ */
+#s-prof{flex-direction:column;overflow:hidden;}
+.prof-wrap{flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden;}
+.prof-map{flex:1;position:relative;overflow:hidden;background:#060a10;}
+.prof-map svg{width:100%;height:100%;display:block;}
+
+.prof-sidebar{
+  width:340px;flex-shrink:0;background:var(--panel);
+  border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;
+}
+.prof-sidebar::-webkit-scrollbar{width:3px;}
+.prof-sidebar::-webkit-scrollbar-thumb{background:var(--border);}
+
+.depth-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border2);}
+.depth-sw{width:14px;height:14px;border-radius:3px;flex-shrink:0;}
+.depth-nm{font-size:13px;font-weight:500;}
+.depth-vl{font-size:10px;color:var(--muted);font-family:var(--fm);}
+
+/* barras comparativas */
+.dbar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+.dbar-lbl{font-size:10px;color:var(--muted);width:55px;flex-shrink:0;text-align:right;font-family:var(--fm);}
+.dbar-wrap{flex:1;height:18px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;}
+.dbar{height:100%;border-radius:3px;transition:width 1.2s ease;width:0%;display:flex;align-items:center;padding-left:7px;}
+.dbar-val{font-size:9px;font-weight:700;color:rgba(255,255,255,.9);white-space:nowrap;}
+
+.tooltip{position:absolute;pointer-events:none;display:none;background:rgba(6,9,16,.95);border:1px solid var(--border);border-radius:5px;padding:9px 13px;font-size:11px;z-index:30;min-width:190px;}
+.tt-nm{font-weight:600;margin-bottom:4px;color:var(--text);}
+.tt-dp{color:var(--danger);font-family:var(--fm);font-size:12px;}
+.tt-ct{color:var(--muted);font-family:var(--fm);font-size:9px;margin-top:2px;}
+.dz{cursor:pointer;transition:opacity .2s;}
+.dz:hover{opacity:.82;}
+
+/* BARRA INFERIOR PRÉDIOS — na tela principal */
+.bld-bar{
+  height:140px;flex-shrink:0;background:#07090f;
+  border-top:1px solid var(--border2);
+  display:flex;align-items:stretch;
+}
+.bld-bar-label{
+  width:170px;flex-shrink:0;padding:14px 18px;border-right:1px solid var(--border2);
+  display:flex;flex-direction:column;justify-content:center;
+}
+.bld-bar-title{font-family:var(--fm);font-size:9px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:7px;}
+.bld-bar-sub{font-size:11px;color:var(--muted);line-height:1.6;}
+.bld-vis{flex:1;display:flex;align-items:flex-end;gap:22px;padding:12px 24px;position:relative;border-bottom:3px solid var(--danger);}
+.bld-water{position:absolute;bottom:0;left:0;right:0;background:rgba(26,95,150,.22);border-top:2px dashed rgba(59,157,232,.45);height:0;transition:height 1.4s ease;pointer-events:none;}
+.bld-item{display:flex;flex-direction:column;align-items:center;position:relative;z-index:1;}
+.bld-floors{display:flex;flex-direction:column-reverse;gap:1px;}
+.bld-fl{width:22px;height:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:1px;}
+.bld-nm{font-size:8px;color:var(--muted);font-family:var(--fm);text-align:center;margin-top:4px;white-space:nowrap;}
+.bld-note{font-size:8px;color:var(--water2);font-family:var(--fm);align-self:flex-start;padding-top:4px;position:relative;z-index:1;line-height:1.5;}
+.bld-btn-wrap{display:flex;align-items:center;padding:0 20px;border-left:1px solid var(--border2);}
+.bld-btn{
+  padding:9px 14px;background:rgba(37,99,235,.14);border:1px solid rgba(37,99,235,.28);
+  border-radius:4px;color:var(--accent);font-family:var(--fm);font-size:9px;letter-spacing:1px;
+  cursor:pointer;text-transform:uppercase;transition:.2s;white-space:nowrap;
+}
+.bld-btn:hover{background:rgba(37,99,235,.26);}
+
+/* ═══════════════════════════════════
+   TELA 3 — ROTA DE FUGA
+═══════════════════════════════════ */
+#s-fuga{flex-direction:row;}
+.fuga-map{flex:1;position:relative;overflow:hidden;background:#060a10;}
+.fuga-map svg{width:100%;height:100%;}
+.fuga-sidebar{
+  width:340px;flex-shrink:0;background:var(--panel);
+  border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;
+}
+.fuga-sidebar::-webkit-scrollbar{width:3px;}
+.fuga-sidebar::-webkit-scrollbar-thumb{background:var(--border);}
+
+.stop-card{background:var(--panel2);border:1px solid var(--border2);border-radius:6px;margin:0 14px 10px;padding:13px 16px;transition:.3s;}
+.stop-card.origin-stop{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.06);}
+.stop-card.dest-stop{border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.06);}
+.stop-num{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.07);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-bottom:8px;font-family:var(--fm);color:var(--muted);}
+.stop-card.origin-stop .stop-num{background:var(--warn);color:#000;}
+.stop-card.dest-stop .stop-num{background:var(--safe);color:#000;}
+.stop-nm{font-size:14px;font-weight:600;margin-bottom:3px;color:var(--text);}
+.stop-card.origin-stop .stop-nm{color:var(--warn);}
+.stop-card.dest-stop .stop-nm{color:var(--safe);}
+.stop-meta{font-size:11px;color:var(--muted);font-family:var(--fm);}
+.stop-tag{display:inline-block;margin-top:7px;font-size:9px;font-family:var(--fm);padding:3px 8px;border-radius:2px;letter-spacing:1px;text-transform:uppercase;}
+.tag-origin{background:rgba(245,158,11,.15);color:var(--warn);}
+.tag-safe{background:rgba(34,197,94,.15);color:var(--safe);}
+.tag-wp{background:rgba(255,255,255,.07);color:var(--muted);}
+
+.fuga-alert{margin:0 14px 12px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.22);border-radius:6px;padding:13px 16px;}
+.fuga-alert-title{font-size:10px;font-weight:600;color:var(--danger);font-family:var(--fm);letter-spacing:1px;margin-bottom:6px;}
+.fuga-alert-body{font-size:11px;color:var(--muted);line-height:1.7;}
+
+.escape-path{stroke:var(--safe);stroke-width:3;fill:none;stroke-dasharray:10 5;stroke-linecap:round;}
+.escape-path.on{animation:dash 1.8s linear infinite;}
+@keyframes dash{to{stroke-dashoffset:-45;}}
+
+/* ── CRONÔMETRO DE FUGA ── */
+.fuga-chrono{
+  background:linear-gradient(135deg,#0a0f1a,#0d1828);
+  border-bottom:1px solid var(--border);
+  padding:16px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.chrono-left{display:flex;flex-direction:column;gap:4px;}
+.chrono-label{font-family:var(--fm);font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;}
+.chrono-display{
+  font-family:var(--fm);font-size:42px;font-weight:700;letter-spacing:4px;
+  transition:color .4s;line-height:1;
+}
+.chrono-display.safe{color:var(--safe);}
+.chrono-display.warn{color:var(--warn);}
+.chrono-display.danger{color:var(--danger);animation:chron-pulse .8s ease-in-out infinite;}
+.chrono-display.expired{color:var(--danger);font-size:28px;letter-spacing:2px;}
+@keyframes chron-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.chrono-sub{font-size:10px;color:var(--muted);font-family:var(--fm);margin-top:4px;}
+
+.chrono-status{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.chrono-bar-wrap{width:140px;height:8px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;}
+.chrono-bar{height:100%;border-radius:4px;background:var(--safe);width:100%;transition:width .5s linear,background .5s;}
+.chrono-pct{font-family:var(--fm);font-size:11px;color:var(--muted);text-align:right;}
+.chrono-pct.warn{color:var(--warn);}
+.chrono-pct.danger{color:var(--danger);}
+
+.chrono-btns{display:flex;gap:8px;margin-top:6px;}
+.cbtn{padding:8px 14px;border:none;border-radius:4px;font-family:var(--fm);font-size:9px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:.2s;font-weight:700;}
+.cbtn-start{background:var(--safe);color:#000;}
+.cbtn-start:hover{background:#4ade80;}
+.cbtn-reset{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.cbtn-reset:hover{color:var(--text);}
+.cbtn-start:disabled{background:#1a3a1a;color:#2a5a2a;cursor:default;}
+
+/* painel de etapas com progresso */
+.stop-card.reached{border-color:var(--safe);background:rgba(34,197,94,.08);}
+.stop-card.reached .stop-num{background:var(--safe);color:#000;}
+.stop-card.reached .stop-nm{color:var(--safe);}
+.stop-card.current-stop{border-color:var(--warn);background:rgba(245,158,11,.07);animation:card-pulse 1.2s ease-in-out infinite;}
+@keyframes card-pulse{0%,100%{border-color:rgba(245,158,11,.4)}50%{border-color:rgba(245,158,11,.9)}}
+
+
+/* ── CRONÔMETRO DE FUGA ── */
+.fuga-chrono{
+  background:linear-gradient(135deg,#080d18,#0a1220);
+  border-bottom:1px solid var(--border);
+  padding:16px 22px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;gap:20px;
+}
+.chrono-left{display:flex;flex-direction:column;gap:4px;}
+.chrono-label{font-family:var(--fm);font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:2px;}
+.chrono-display{font-family:var(--fm);font-size:46px;font-weight:700;letter-spacing:5px;line-height:1;transition:color .4s;}
+.chrono-display.csafe{color:var(--safe);}
+.chrono-display.cwarn{color:var(--warn);}
+.chrono-display.cdanger{color:var(--danger);animation:cpulse .8s ease-in-out infinite;}
+.chrono-display.cexp{color:var(--danger);font-size:28px;letter-spacing:2px;}
+@keyframes cpulse{0%,100%{opacity:1}50%{opacity:.45}}
+.chrono-sub{font-size:11px;color:var(--muted);font-family:var(--fm);margin-top:4px;}
+.chrono-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.chrono-pct{font-family:var(--fm);font-size:11px;color:var(--muted);text-align:right;}
+.chrono-pct.cwarn{color:var(--warn);}
+.chrono-pct.cdanger{color:var(--danger);}
+.chrono-bar-wrap{width:180px;height:8px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;}
+.chrono-bar{height:100%;border-radius:4px;background:var(--safe);width:100%;transition:width .5s linear,background .4s;}
+.chrono-btns{display:flex;gap:8px;margin-top:4px;}
+.cbtn{padding:9px 16px;border:none;border-radius:4px;font-family:var(--fm);font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:.2s;font-weight:700;}
+.cbtn-start{background:var(--safe);color:#000;}
+.cbtn-start:hover{background:#4ade80;}
+.cbtn-start:disabled{background:#1a3a1a;color:#2d5a2d;cursor:default;}
+.cbtn-reset{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.cbtn-reset:hover{color:var(--text);}
+.stop-card.reached{border-color:rgba(34,197,94,.5)!important;background:rgba(34,197,94,.07)!important;}
+.stop-card.reached .stop-num{background:var(--safe)!important;color:#000!important;}
+.stop-card.reached .stop-nm{color:var(--safe)!important;}
+.stop-card.cur-stop{border-color:rgba(245,158,11,.7)!important;background:rgba(245,158,11,.07)!important;animation:cpcard 1.2s ease-in-out infinite;}
+@keyframes cpcard{0%,100%{border-color:rgba(245,158,11,.4)}50%{border-color:rgba(245,158,11,.95)}}
+.stop-card.cur-stop .stop-num{background:var(--warn)!important;color:#000!important;}
+.stop-card.cur-stop .stop-nm{color:var(--warn)!important;}
+
+/* ── CRONÔMETRO DE FUGA ── */
+.fuga-crono{
+  padding:16px;border-bottom:1px solid var(--border2);
+  background:linear-gradient(135deg,rgba(239,68,68,.06),rgba(245,158,11,.04));
+}
+.crono-label{font-family:var(--fm);font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+.crono-display{
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.4);border:1px solid rgba(239,68,68,.25);
+  border-radius:8px;padding:14px 10px;margin-bottom:12px;
+  position:relative;overflow:hidden;
+}
+.crono-display::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(239,68,68,.04),transparent);
+  animation:crono-scan 2s linear infinite;
+}
+@keyframes crono-scan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.crono-digits{font-family:var(--fm);font-size:38px;font-weight:700;letter-spacing:4px;color:var(--danger);line-height:1;transition:color .5s;}
+.crono-digits.warn{color:var(--warn);}
+.crono-digits.safe{color:var(--safe);}
+.crono-unit{font-family:var(--fm);font-size:9px;color:var(--muted);text-align:center;letter-spacing:2px;margin-bottom:10px;}
+.crono-bar-wrap{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin-bottom:8px;}
+.crono-bar{height:100%;width:100%;border-radius:3px;transition:width 1s linear,background .5s;}
+.crono-status{font-size:11px;font-weight:600;text-align:center;font-family:var(--fm);letter-spacing:1px;transition:color .5s;}
+.crono-status.red{color:var(--danger);}
+.crono-status.warn{color:var(--warn);}
+.crono-status.safe{color:var(--safe);}
+.crono-stops{display:flex;flex-direction:column;gap:5px;margin-top:10px;}
+.crono-stop{
+  display:flex;align-items:center;gap:8px;padding:6px 8px;
+  border-radius:4px;background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.05);transition:all .4s;
+}
+.crono-stop.reached{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);}
+.crono-stop.current{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);}
+.crono-stop-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:.4s;}
+.crono-stop.reached .crono-stop-dot{background:var(--safe);}
+.crono-stop.current .crono-stop-dot{background:var(--warn);animation:pulse 1s infinite;}
+.crono-stop-name{font-size:11px;font-weight:500;flex:1;color:var(--text);}
+.crono-stop.reached .crono-stop-name{color:var(--safe);}
+.crono-stop.current .crono-stop-name{color:var(--warn);}
+.crono-stop-time{font-size:9px;font-family:var(--fm);color:var(--muted);}
+.crono-stop.reached .crono-stop-time{color:rgba(34,197,94,.7);}
+.crono-btns{display:flex;gap:6px;margin-top:10px;}
+.crono-btn{flex:1;padding:9px;border:none;border-radius:4px;font-family:var(--fm);font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-weight:700;transition:.2s;}
+.crono-btn-go{background:var(--danger);color:#fff;}
+.crono-btn-go:hover{background:#f87171;}
+.crono-btn-go.running{background:rgba(239,68,68,.2);color:var(--danger);border:1px solid rgba(239,68,68,.3);}
+.crono-btn-rst{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.crono-btn-rst:hover{color:var(--text);}
+
+/* ── CRONÔMETRO DE FUGA ── */
+.fuga-crono{padding:16px;border-bottom:1px solid var(--border2);background:linear-gradient(135deg,rgba(239,68,68,.06),rgba(245,158,11,.04));}
+.crono-label{font-family:var(--fm);font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+.crono-display{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);border:1px solid rgba(239,68,68,.25);border-radius:8px;padding:14px 10px;margin-bottom:12px;position:relative;overflow:hidden;}
+.crono-display::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(239,68,68,.06),transparent);animation:crono-scan 2s linear infinite;}
+@keyframes crono-scan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.crono-digits{font-family:var(--fm);font-size:38px;font-weight:700;letter-spacing:4px;color:var(--danger);line-height:1;transition:color .5s;}
+.crono-digits.warn{color:var(--warn);}.crono-digits.safe{color:var(--safe);}
+.crono-unit{font-family:var(--fm);font-size:9px;color:var(--muted);text-align:center;letter-spacing:2px;margin-bottom:10px;}
+.crono-bar-wrap{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin-bottom:8px;}
+.crono-bar{height:100%;width:100%;border-radius:3px;transition:width 1s linear,background .5s;}
+.crono-status{font-size:11px;font-weight:600;text-align:center;font-family:var(--fm);letter-spacing:1px;transition:color .5s;}
+.crono-status.red{color:var(--danger);}.crono-status.warn{color:var(--warn);}.crono-status.safe{color:var(--safe);}
+.crono-stops{display:flex;flex-direction:column;gap:5px;margin-top:10px;}
+.crono-stop{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);transition:all .4s;}
+.crono-stop.reached{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.25);}
+.crono-stop.current{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);}
+.crono-stop-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:.4s;}
+.crono-stop.reached .crono-stop-dot{background:var(--safe);}
+.crono-stop.current .crono-stop-dot{background:var(--warn);animation:pulse 1s infinite;}
+.crono-stop-name{font-size:11px;font-weight:500;flex:1;color:var(--text);}
+.crono-stop.reached .crono-stop-name{color:var(--safe);}.crono-stop.current .crono-stop-name{color:var(--warn);}
+.crono-stop-time{font-size:9px;font-family:var(--fm);color:var(--muted);}
+.crono-stop.reached .crono-stop-time{color:rgba(34,197,94,.7);}
+.crono-btns{display:flex;gap:6px;margin-top:10px;}
+.crono-btn{flex:1;padding:9px;border:none;border-radius:4px;font-family:var(--fm);font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-weight:700;transition:.2s;}
+.crono-btn-go{background:var(--danger);color:#fff;}.crono-btn-go:hover{background:#f87171;}
+.crono-btn-go.running{background:rgba(239,68,68,.18);color:var(--danger);border:1px solid rgba(239,68,68,.3);}
+.crono-btn-rst{background:transparent;color:var(--muted);border:1px solid var(--border);}.crono-btn-rst:hover{color:var(--text);}
+
+/* PAINEL IMPACTO CRITICO */
+.impact-panel{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,rgba(6,2,2,.97) 0%,rgba(15,4,4,.93) 65%,transparent 100%);padding:16px 22px 12px;transform:translateY(100%);opacity:0;transition:transform .65s cubic-bezier(.22,1,.36,1),opacity .55s ease;pointer-events:none;}
+.impact-panel.show{transform:translateY(0);opacity:1;pointer-events:auto;}
+.impact-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;}
+.impact-badge{background:var(--danger);color:#fff;font-family:var(--fd);font-size:20px;letter-spacing:3px;padding:5px 12px;border-radius:3px;animation:pulse 1s ease-in-out infinite;white-space:nowrap;}
+.impact-title{font-family:var(--fd);font-size:26px;letter-spacing:3px;color:#fff;line-height:1.1;}
+.impact-sub{font-size:10px;color:rgba(239,68,68,.75);font-family:var(--fm);letter-spacing:1.5px;margin-top:2px;}
+.impact-close{margin-left:auto;padding:5px 10px;background:transparent;border:1px solid rgba(255,255,255,.15);border-radius:3px;color:var(--muted);font-family:var(--fm);font-size:9px;cursor:pointer;letter-spacing:1px;transition:.2s;}
+.impact-close:hover{color:var(--text);border-color:rgba(255,255,255,.3);}
+.impact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+.impact-card{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:5px;padding:8px 10px;}
+.impact-val{font-family:var(--fd);font-size:24px;letter-spacing:2px;color:var(--danger);line-height:1;}
+.impact-lbl{font-size:9px;color:var(--muted);font-family:var(--fm);letter-spacing:1px;margin-top:2px;}
+.impact-strips{display:flex;gap:8px;flex-wrap:wrap;}
+.impact-strip{display:flex;align-items:center;gap:7px;background:rgba(127,29,29,.2);border:1px solid rgba(239,68,68,.2);border-radius:4px;padding:6px 10px;}
+.impact-strip.warn-strip{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.22);}
+.impact-strip.safe-strip{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.2);}
+.strip-icon{font-size:16px;}
+.strip-val{font-family:var(--fd);font-size:16px;color:var(--danger);line-height:1;}
+.impact-strip.warn-strip .strip-val{color:var(--warn);}
+.impact-strip.safe-strip .strip-val{color:var(--safe);}
+.strip-lbl{font-size:9px;color:var(--muted);font-family:var(--fm);}
+
+
+/* footer */
+.footer{height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-top:1px solid var(--border);background:var(--panel);}
+.leg{display:flex;gap:16px;align-items:center;}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:9px;font-family:var(--fm);color:var(--muted);}
+.leg-dot{width:7px;height:7px;border-radius:50%;}
+.leg-line{width:16px;height:2px;border-radius:1px;}
+.foot-note{font-size:9px;font-family:var(--fm);color:var(--muted);opacity:.5;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="tb-left">
+    <div class="tb-badge">⚠ SIMULAÇÃO</div>
+    <div>
+      <div class="tb-title">RUPTURA — SOBRADINHO</div>
+      <div class="tb-sub">Vale do São Francisco · Cenário hipotético · Fins educativos</div>
+    </div>
+  </div>
+  <div class="tb-timer">
+    <div class="timer-v" id="timer">00:00:00</div>
+    <div class="timer-l">desde a ruptura</div>
+  </div>
+</div>
+
+<!-- 3 ABAS -->
+<div class="navtabs">
+  <button class="ntab active" id="tab-ruptura" onclick="goTo('ruptura')">
+    <span class="ntab-num">1</span>Ruptura & Linha do Tempo
+  </button>
+  <button class="ntab" id="tab-prof" onclick="goTo('prof')">
+    <span class="ntab-num">2</span>Profundidade
+  </button>
+  <button class="ntab" id="tab-fuga" onclick="goTo('fuga')">
+    <span class="ntab-num">3</span>Rota de Fuga
+  </button>
+</div>
+
+<div class="screens">
+
+<!-- ═══════════════════════════════════════════════════
+     TELA 1: RUPTURA + LINHA DO TEMPO INTEGRADA
+═══════════════════════════════════════════════════ -->
+<div class="screen active" id="s-ruptura">
+  <div class="rup-map">
+    <div class="notif" id="notif1"></div>
+    <div class="vlbl">Ruptura & Inundação</div>
+    <svg viewBox="0 0 760 520" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="bl8"><feGaussianBlur stdDeviation="8"/></filter>
+        <filter id="bl12"><feGaussianBlur stdDeviation="12"/></filter>
+        <radialGradient id="wg1" cx="50%" cy="35%" r="75%">
+          <stop offset="0%" stop-color="#1565c0" stop-opacity=".9"/>
+          <stop offset="70%" stop-color="#0d47a1" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#0a3070" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="wg2" cx="50%" cy="35%" r="75%">
+          <stop offset="0%" stop-color="#dc2626" stop-opacity=".55"/>
+          <stop offset="60%" stop-color="#991b1b" stop-opacity=".4"/>
+          <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>
+        </radialGradient>
+        <marker id="ag" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3z" fill="#22c55e"/></marker>
+      </defs>
+      <rect width="760" height="520" fill="#060a10"/>
+      <ellipse cx="650" cy="90" rx="110" ry="65" fill="#0c1525" opacity=".6"/>
+      <ellipse cx="90" cy="400" rx="90" ry="55" fill="#0c1525" opacity=".5"/>
+      <g stroke="rgba(255,255,255,0.025)" stroke-width="1" fill="none">
+        <line x1="0" y1="310" x2="760" y2="310"/>
+        <line x1="165" y1="0" x2="165" y2="520"/>
+      </g>
+      <!-- River -->
+      <path d="M 572 18 C 554 50 534 70 514 92 C 494 114 474 128 454 146 C 434 164 414 178 394 194 C 374 210 354 224 334 240 C 314 256 294 270 274 286 C 254 302 234 316 214 332 C 194 348 174 362 154 378 C 134 394 114 408 94 422 C 74 436 52 450 30 464"
+        stroke="#1a5f96" stroke-width="15" fill="none" stroke-linecap="round" opacity=".85"/>
+      <text x="454" y="136" fill="#3b9de8" font-size="9" font-family="Space Mono,monospace" letter-spacing="3" opacity=".55" transform="rotate(-27,454,136)">RIO SÃO FRANCISCO</text>
+      <!-- Dam -->
+      <rect x="468" y="124" width="52" height="12" fill="#374151" rx="3" stroke="#6b7280" stroke-width="1"/>
+      <text x="494" y="118" text-anchor="middle" fill="#9ca3af" font-size="8" font-family="Space Mono,monospace" letter-spacing="1">SOBRADINHO</text>
+      <rect x="520" y="52" width="68" height="58" fill="#1a5f96" opacity=".18" rx="4"/>
+      <text x="554" y="74" text-anchor="middle" fill="#90caf9" font-size="8" font-family="Space Mono,monospace">RESERVATÓRIO</text>
+      <text x="554" y="85" text-anchor="middle" fill="#90caf9" font-size="8" font-family="Space Mono,monospace">34 bi m³</text>
+      <text x="554" y="98" text-anchor="middle" fill="#90caf9" font-size="8" font-family="Space Mono,monospace">cota 392,5 m</text>
+      <!-- Flood waves -->
+      <g class="fw" id="fw1"><ellipse cx="436" cy="160" rx="82" ry="54" fill="url(#wg1)" filter="url(#bl8)"/><ellipse cx="436" cy="160" rx="48" ry="32" fill="#1565c0" opacity=".5"/></g>
+      <g class="fw" id="fw2"><ellipse cx="364" cy="216" rx="88" ry="58" fill="url(#wg1)" filter="url(#bl8)"/><ellipse cx="364" cy="216" rx="52" ry="35" fill="#1565c0" opacity=".45"/></g>
+      <g class="fw" id="fw3"><ellipse cx="292" cy="270" rx="84" ry="54" fill="url(#wg1)" filter="url(#bl12)"/><ellipse cx="292" cy="270" rx="50" ry="33" fill="#1976d2" opacity=".4"/></g>
+      <g class="fw" id="fw4"><ellipse cx="222" cy="322" rx="80" ry="52" fill="url(#wg1)" filter="url(#bl12)"/><ellipse cx="222" cy="322" rx="48" ry="31" fill="#1976d2" opacity=".38"/></g>
+      <g class="fw" id="fw5"><ellipse cx="145" cy="376" rx="88" ry="58" fill="url(#wg2)" filter="url(#bl12)"/><ellipse cx="145" cy="376" rx="56" ry="38" fill="#dc2626" opacity=".48"/></g>
+      <!-- City markers -->
+      <g id="r-sob" transform="translate(494,136)"><circle r="7" fill="#ef4444" stroke="#fca5a5" stroke-width="2" filter="url(#glow)"/><text y="-11" text-anchor="middle" fill="white" font-size="9" font-family="DM Sans,sans-serif" font-weight="600">Sobradinho</text></g>
+      <g id="r-cn" transform="translate(415,168)"><circle r="4" fill="#3d5570" stroke="#64748b" stroke-width="1"/><text y="-9" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="DM Sans,sans-serif">Barrinha da Conceição</text></g>
+      <g id="r-ss" transform="translate(350,220)"><circle r="4" fill="#3d5570" stroke="#64748b" stroke-width="1"/><text y="-9" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="DM Sans,sans-serif">Mandacaru</text></g>
+      <g id="r-rm" transform="translate(290,268)"><circle r="4" fill="#3d5570" stroke="#64748b" stroke-width="1"/><text y="-9" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="DM Sans,sans-serif">Carnaíba do Sertão</text></g>
+      <g id="r-xx" transform="translate(238,310)"><circle r="4" fill="#3d5570" stroke="#64748b" stroke-width="1"/><text y="-9" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="DM Sans,sans-serif">Maniçoba</text></g>
+      <g id="r-br" transform="translate(192,355)"><circle r="4" fill="#3d5570" stroke="#64748b" stroke-width="1"/><text y="-9" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="DM Sans,sans-serif">Curaçá</text></g>
+      <g id="r-jz" transform="translate(130,368)"><circle r="8" fill="#2563eb" stroke="#60a5fa" stroke-width="2"/><text y="-13" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="DM Sans,sans-serif" font-weight="700">Juazeiro</text></g>
+      <g id="r-pt" transform="translate(170,394)"><circle r="8" fill="#2563eb" stroke="#60a5fa" stroke-width="2"/><text y="-13" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="DM Sans,sans-serif" font-weight="700">Petrolina ★</text></g>
+      <!-- dist indicator -->
+      <line x1="494" y1="430" x2="170" y2="430" stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="4 3"/>
+      <text x="332" y="440" text-anchor="middle" fill="#3d5570" font-size="8" font-family="Space Mono,monospace">40 km</text>
+      <!-- Compass -->
+      <g transform="translate(726,28)"><circle r="16" fill="rgba(6,9,16,.85)" stroke="rgba(66,165,245,.2)" stroke-width="1"/><text y="-4" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono,monospace" font-weight="700">N</text><line x1="0" y1="-11" x2="0" y2="-5" stroke="white" stroke-width="1.5"/><text y="11" text-anchor="middle" fill="#3d5570" font-size="7" font-family="Space Mono,monospace">S</text></g>
+    </svg>
+    <!-- PAINEL IMPACTO CRITICO -->
+    <div class="impact-panel" id="impact-panel">
+      <div class="impact-top">
+        <div class="impact-badge">IMPACTO CRITICO</div>
+        <div>
+          <div class="impact-title">JUAZEIRO & PETROLINA</div>
+          <div class="impact-sub">1h00 a 1h40 apos a ruptura · Emergencia maxima</div>
+        </div>
+        <button class="impact-close" onclick="document.getElementById('impact-panel').classList.remove('show')">X FECHAR</button>
+      </div>
+      <div class="impact-grid">
+        <div class="impact-card"><div class="impact-val">1.2M+</div><div class="impact-lbl">Pessoas em risco</div></div>
+        <div class="impact-card"><div class="impact-val">40 km</div><div class="impact-lbl">Dist. da barragem</div></div>
+        <div class="impact-card"><div class="impact-val">~30 m</div><div class="impact-lbl">Prof. maxima orla</div></div>
+        <div class="impact-card"><div class="impact-val">392 m</div><div class="impact-lbl">Cota minima segura</div></div>
+      </div>
+      <div class="impact-strips">
+        <div class="impact-strip"><span class="strip-icon">🌊</span><div><div class="strip-val">20-30 m</div><div class="strip-lbl">Orla / beira-rio submersa</div></div></div>
+        <div class="impact-strip"><span class="strip-icon">🏛</span><div><div class="strip-val">10-20 m</div><div class="strip-lbl">Centro historico submerso</div></div></div>
+        <div class="impact-strip"><span class="strip-icon">🏘</span><div><div class="strip-val">4-12 m</div><div class="strip-lbl">Bairros intermediarios</div></div></div>
+        <div class="impact-strip warn-strip"><span class="strip-icon">⏱</span><div><div class="strip-val">~45 min</div><div class="strip-lbl">Janela de fuga</div></div></div>
+        <div class="impact-strip safe-strip"><span class="strip-icon">✓</span><div><div class="strip-val">>392 m</div><div class="strip-lbl">Altitude segura</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR: cidades + linha do tempo + stats -->
+  <div class="rup-sidebar">
+    <div class="sb-blk">
+      <div class="sb-lbl">Fase atual</div>
+      <div class="phase-n" id="phase-n">Aguardando início</div>
+    </div>
+
+    <div class="sb-blk">
+      <div class="sb-lbl">Cidades atingidas</div>
+      <div class="ci" style="border-color:rgba(239,68,68,.15)">
+        <div class="ci-dot" style="background:#ef4444;box-shadow:0 0 5px #ef4444"></div>
+        <div><div class="ci-name">Sobradinho</div><div class="ci-zone">Zona 0 · imediato</div></div>
+        <div class="ci-st" style="color:#ef4444">INUNDADO</div>
+      </div>
+      <div class="ci" id="li-cn"><div class="ci-dot"></div><div><div class="ci-name">Barrinha da Conceição</div><div class="ci-zone">0–10 min · margem do rio</div></div><div class="ci-st" id="st-cn">—</div></div>
+      <div class="ci" id="li-ss"><div class="ci-dot"></div><div><div class="ci-name">Mandacaru</div><div class="ci-zone">10–20 min · bairro ribeirinho</div></div><div class="ci-st" id="st-ss">—</div></div>
+      <div class="ci" id="li-rm"><div class="ci-dot"></div><div><div class="ci-name">Carnaíba do Sertão</div><div class="ci-zone">20–35 min · cotas baixas</div></div><div class="ci-st" id="st-rm">—</div></div>
+      <div class="ci" id="li-xx"><div class="ci-dot"></div><div><div class="ci-name">Maniçoba</div><div class="ci-zone">25–45 min · margem sul</div></div><div class="ci-st" id="st-xx">—</div></div>
+      <div class="ci" id="li-br"><div class="ci-dot"></div><div><div class="ci-name">Curaçá / Itamotinga</div><div class="ci-zone">40–70 min · rio abaixo</div></div><div class="ci-st" id="st-br">—</div></div>
+      <div class="ci" id="li-jz">
+        <div class="ci-dot" style="background:#2563eb;width:9px;height:9px"></div>
+        <div><div class="ci-name" style="color:#93c5fd">Juazeiro</div><div class="ci-zone" style="color:#ef4444">60–90 min ⚠</div></div>
+        <div class="ci-st" id="st-jz">—</div>
+      </div>
+      <div class="ci" id="li-pt">
+        <div class="ci-dot" style="background:#2563eb;width:9px;height:9px"></div>
+        <div><div class="ci-name" style="color:#93c5fd">Petrolina ★</div><div class="ci-zone" style="color:#ef4444">70–100 min ⚠</div></div>
+        <div class="ci-st" id="st-pt">—</div>
+      </div>
+    </div>
+
+    <!-- LINHA DO TEMPO INTEGRADA -->
+    <div class="sb-blk">
+      <div class="sb-lbl">Linha do tempo</div>
+      <div class="tl-track">
+        <div class="tl-item on danger" id="tl0">
+          <div class="tl-t">0h00</div>
+          <div class="tl-c">Ruptura confirmada</div>
+          <div class="tl-d">Sirenes ativadas. Onda inicial ~500.000 m³/s.</div>
+        </div>
+        <div class="tl-item" id="tl1">
+          <div class="tl-t">0h05 – 0h15</div>
+          <div class="tl-c">Sobradinho submersa</div>
+          <div class="tl-d">2 km da barragem. Submersão total imediata.</div>
+        </div>
+        <div class="tl-item" id="tl2">
+          <div class="tl-t">0h10 – 0h25</div>
+          <div class="tl-c">Barrinha · Mandacaru</div>
+          <div class="tl-d">Localidades entre barragem e Juazeiro. Onda: ~35 km/h.</div>
+        </div>
+        <div class="tl-item" id="tl3">
+          <div class="tl-t">0h20 – 0h40</div>
+          <div class="tl-c">Carnaíba do Sertão · Maniçoba</div>
+          <div class="tl-d">Cotas baixas a oeste de Juazeiro. Pop: ~380.000.</div>
+        </div>
+        <div class="tl-item" id="tl4">
+          <div class="tl-t">0h40 – 1h10</div>
+          <div class="tl-c">Curaçá · Itamotinga</div>
+          <div class="tl-d">Rio ao sul. Onda reduz para ~22 km/h. Pop: ~620.000.</div>
+        </div>
+        <div class="tl-item" id="tl5" style="padding-bottom:0">
+          <div class="tl-t">1h00 – 1h40</div>
+          <div class="tl-c" style="font-size:13px">⚠ JUAZEIRO & PETROLINA</div>
+          <div class="tl-d">Emergência máxima. 1.200.000+ em risco. Orla: 20–30m submersos. Janela de fuga: ~45 min.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sb-blk">
+      <div class="sb-lbl">Dados da simulação</div>
+      <div class="sr"><span class="sr-l">Pop. em risco</span><span class="sr-v red" id="sv-pop">—</span></div>
+      <div class="sr"><span class="sr-l">Cidades atingidas</span><span class="sr-v red" id="sv-ct">0/9</span></div>
+      <div class="sr"><span class="sr-l">Velocidade onda</span><span class="sr-v" id="sv-vel">—</span></div>
+      <div class="sr"><span class="sr-l">Tempo p/ Petrolina</span><span class="sr-v red" id="sv-tp">—</span></div>
+      <div class="sr"><span class="sr-l">Janela de fuga</span><span class="sr-v green" id="sv-jan">45 min</span></div>
+      <div class="prog"><div class="prog-f" id="prog-f"></div></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-d" id="btn-ini" onclick="startSim()">▶ Iniciar</button>
+      <button class="btn btn-r" onclick="resetSim()">↺ Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     TELA 2: PROFUNDIDADE
+═══════════════════════════════════════════════════ -->
+<div class="screen" id="s-prof">
+  <div class="prof-wrap">
+    <div class="prof-map">
+      <div class="tooltip" id="tt"><div class="tt-nm" id="tt-nm"></div><div class="tt-dp" id="tt-dp"></div><div class="tt-ct" id="tt-ct"></div></div>
+      <div class="vlbl">Passe o mouse sobre as zonas</div>
+      <svg viewBox="0 0 520 420" xmlns="http://www.w3.org/2000/svg" id="prof-svg">
+        <rect width="520" height="420" fill="#060a10"/>
+        <ellipse cx="420" cy="80" rx="100" ry="55" fill="#0c1525" opacity=".5"/>
+        <ellipse cx="80" cy="340" rx="80" ry="45" fill="#0c1525" opacity=".4"/>
+        <path d="M 0 198 C 60 196 110 199 160 198 C 200 197 230 196 260 198 C 300 200 340 199 380 198 C 420 197 470 198 520 197 L 520 213 C 470 214 420 213 380 214 C 340 215 300 216 260 214 C 230 212 200 213 160 214 C 110 215 60 214 0 213 Z" fill="#1a5f96" opacity=".65"/>
+        <text x="260" y="207" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.7)" font-weight="600" font-family="Space Mono,monospace">RIO SÃO FRANCISCO</text>
+        <!-- JUAZEIRO zones -->
+        <ellipse class="dz" cx="158" cy="163" rx="68" ry="42" fill="#7f1d1d" opacity=".88" data-n="Orla de Juazeiro — Angari/Rodeadouro" data-d="20–30 metros submerso" data-c="Cota ~360–365 m"/>
+        <ellipse class="dz" cx="153" cy="138" rx="76" ry="32" fill="#dc2626" opacity=".78" data-n="Centro histórico — Juazeiro" data-d="12–20 metros submerso" data-c="Cota ~368–375 m"/>
+        <ellipse class="dz" cx="146" cy="114" rx="70" ry="27" fill="#f59e0b" opacity=".72" data-n="Bairros intermediários — Juazeiro" data-d="5–12 metros submerso" data-c="Cota ~375–382 m"/>
+        <ellipse class="dz" cx="136" cy="92" rx="60" ry="23" fill="#fbbf24" opacity=".65" data-n="Zonas altas — Juazeiro" data-d="0–5 metros submerso" data-c="Cota ~383–392 m"/>
+        <ellipse class="dz" cx="122" cy="73" rx="48" ry="19" fill="#22c55e" opacity=".55" data-n="Área segura — Juazeiro" data-d="Não atingido" data-c="Cota >392 m"/>
+        <text x="163" y="138" text-anchor="middle" font-size="13" font-weight="600" fill="white" opacity=".9" font-family="DM Sans,sans-serif">JUAZEIRO</text>
+        <text x="163" y="151" text-anchor="middle" font-size="8" fill="rgba(255,255,255,.45)" font-family="DM Sans,sans-serif">Bahia</text>
+        <!-- PETROLINA zones -->
+        <ellipse class="dz" cx="308" cy="262" rx="68" ry="42" fill="#7f1d1d" opacity=".88" data-n="Orla de Petrolina — centro ribeirinho" data-d="15–28 metros submerso" data-c="Cota ~362–368 m"/>
+        <ellipse class="dz" cx="318" cy="287" rx="76" ry="31" fill="#dc2626" opacity=".78" data-n="Centro histórico — Petrolina" data-d="10–18 metros submerso" data-c="Cota ~370–378 m"/>
+        <ellipse class="dz" cx="330" cy="312" rx="73" ry="27" fill="#f59e0b" opacity=".72" data-n="Bairros intermediários — Petrolina" data-d="4–10 metros submerso" data-c="Cota ~378–385 m"/>
+        <ellipse class="dz" cx="342" cy="336" rx="64" ry="23" fill="#fbbf24" opacity=".65" data-n="Zonas altas — Petrolina" data-d="0–4 metros submerso" data-c="Cota ~385–392 m"/>
+        <ellipse class="dz" cx="353" cy="358" rx="52" ry="19" fill="#22c55e" opacity=".55" data-n="Área segura — Petrolina" data-d="Não atingido" data-c="Cota >392 m"/>
+        <text x="318" y="285" text-anchor="middle" font-size="13" font-weight="600" fill="white" opacity=".9" font-family="DM Sans,sans-serif">PETROLINA</text>
+        <text x="318" y="298" text-anchor="middle" font-size="8" fill="rgba(255,255,255,.45)" font-family="DM Sans,sans-serif">Pernambuco</text>
+        <!-- Cota reference -->
+        <line x1="0" y1="128" x2="520" y2="128" stroke="#3b9de8" stroke-width="0.8" stroke-dasharray="8 4" opacity=".35"/>
+        <text x="510" y="124" text-anchor="end" fill="#3b9de8" font-size="8" font-family="Space Mono,monospace" opacity=".6">392,5 m</text>
+        <line x1="158" y1="163" x2="158" y2="153" stroke="white" stroke-width="1" opacity=".5"/>
+        <text x="172" y="160" font-size="8" fill="white" opacity=".7">~25m</text>
+        <line x1="308" y1="262" x2="308" y2="252" stroke="white" stroke-width="1" opacity=".5"/>
+        <text x="320" y="259" font-size="8" fill="white" opacity=".7">~22m</text>
+        <g transform="translate(494,26)"><circle r="16" fill="rgba(6,9,16,.85)" stroke="rgba(66,165,245,.2)" stroke-width="1"/><text y="-4" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono,monospace" font-weight="700">N</text><line x1="0" y1="-11" x2="0" y2="-5" stroke="white" stroke-width="1.5"/><text y="11" text-anchor="middle" fill="#3d5570" font-size="7" font-family="Space Mono,monospace">S</text></g>
+      </svg>
+    </div>
+
+    <!-- sidebar profundidade -->
+    <div class="prof-sidebar">
+      <div class="sb-blk">
+        <div class="sb-lbl">Profundidade por zona</div>
+        <div class="depth-item"><div class="depth-sw" style="background:#7f1d1d"></div><div><div class="depth-nm">Orla / Beira-rio</div><div class="depth-vl">20–30 metros submerso</div></div></div>
+        <div class="depth-item"><div class="depth-sw" style="background:#dc2626"></div><div><div class="depth-nm">Centro histórico</div><div class="depth-vl">10–20 metros submerso</div></div></div>
+        <div class="depth-item"><div class="depth-sw" style="background:#f59e0b"></div><div><div class="depth-nm">Bairros intermediários</div><div class="depth-vl">4–12 metros submerso</div></div></div>
+        <div class="depth-item"><div class="depth-sw" style="background:#fbbf24"></div><div><div class="depth-nm">Zonas altas</div><div class="depth-vl">0–5 metros submerso</div></div></div>
+        <div class="depth-item"><div class="depth-sw" style="background:#22c55e"></div><div><div class="depth-nm">Acima de 392 m</div><div class="depth-vl">Não atingido — zona segura</div></div></div>
+      </div>
+      <div class="sb-blk">
+        <div class="sb-lbl">Dados técnicos</div>
+        <div class="sr"><span class="sr-l">Cota reservatório</span><span class="sr-v" style="color:var(--water2)">392,5 m</span></div>
+        <div class="sr"><span class="sr-l">Desnível barragem</span><span class="sr-v red">32,5 m</span></div>
+        <div class="sr"><span class="sr-l">Prof. máxima (orla)</span><span class="sr-v red">~30 m</span></div>
+        <div class="sr"><span class="sr-l">Altitude de segurança</span><span class="sr-v green">>392 m</span></div>
+      </div>
+      <div class="sb-blk">
+        <div class="sb-lbl">Comparativo visual</div>
+        <div class="dbar-row"><div class="dbar-lbl">Orla</div><div class="dbar-wrap"><div class="dbar" style="background:#7f1d1d" data-w="100"><span class="dbar-val">~25m</span></div></div></div>
+        <div class="dbar-row"><div class="dbar-lbl">Centro</div><div class="dbar-wrap"><div class="dbar" style="background:#dc2626" data-w="65"><span class="dbar-val">~15m</span></div></div></div>
+        <div class="dbar-row"><div class="dbar-lbl">Bairros</div><div class="dbar-wrap"><div class="dbar" style="background:#f59e0b" data-w="38"><span class="dbar-val">~8m</span></div></div></div>
+        <div class="dbar-row"><div class="dbar-lbl">Altas</div><div class="dbar-wrap"><div class="dbar" style="background:#fbbf24" data-w="13"><span class="dbar-val">~2m</span></div></div></div>
+        <div class="dbar-row"><div class="dbar-lbl">>392m</div><div class="dbar-wrap"><div class="dbar" style="background:#22c55e" data-w="2"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA INFERIOR: REFERÊNCIA VISUAL DE PRÉDIOS -->
+  <div class="bld-bar">
+    <div class="bld-bar-label">
+      <div class="bld-bar-title">Referência visual</div>
+      <div class="bld-bar-sub">Profundidade na orla ribeirinha<br><strong style="color:var(--danger)">~25 metros submerso</strong><br>Cota ~360–365 m</div>
+    </div>
+    <div class="bld-vis" id="bld-vis">
+      <div class="bld-water" id="bld-water"></div>
+      <div class="bld-item">
+        <div class="bld-floors"><div class="bld-fl"></div><div class="bld-fl"></div></div>
+        <div class="bld-nm">Casa<br>~6m</div>
+      </div>
+      <div class="bld-item">
+        <div class="bld-floors"><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div></div>
+        <div class="bld-nm">6 and.<br>~18m</div>
+      </div>
+      <div class="bld-item">
+        <div class="bld-floors"><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div></div>
+        <div class="bld-nm">8 and.<br>~24m</div>
+      </div>
+      <div class="bld-item">
+        <div class="bld-floors"><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div><div class="bld-fl"></div></div>
+        <div class="bld-nm">10 and.<br>~30m</div>
+      </div>
+      <div class="bld-note">← lâmina d'água<br>orla ribeirinha</div>
+    </div>
+    <div class="bld-btn-wrap">
+      <button class="bld-btn" id="bld-btn" onclick="toggleBld()">Simular nível d'água</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     TELA 3: ROTA DE FUGA
+═══════════════════════════════════════════════════ -->
+<div class="screen" id="s-fuga" style="flex-direction:column;">
+  <!-- CRONÔMETRO DE FUGA -->
+  <div class="fuga-chrono">
+    <div class="chrono-left">
+      <div class="chrono-label">⏱ Cronômetro de fuga — Janela disponível</div>
+      <div class="chrono-display safe" id="chrono-display">45:00</div>
+      <div class="chrono-sub" id="chrono-sub">Pressione INICIAR FUGA assim que receber o alerta</div>
+    </div>
+    <div class="chrono-status">
+      <div class="chrono-pct" id="chrono-pct">100% da janela disponível</div>
+      <div class="chrono-bar-wrap"><div class="chrono-bar" id="chrono-bar"></div></div>
+      
+    </div>
+  </div>
+  <!-- MAPA + SIDEBAR -->
+  <div style="flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden;">
+  <div class="fuga-map">
+    <div class="vlbl">Rota de Fuga — BR-407 sentido sul</div>
+    <svg viewBox="0 0 760 520" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="g2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <marker id="ag2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3z" fill="#22c55e"/></marker>
+      </defs>
+      <rect width="760" height="520" fill="#060a10"/>
+      <ellipse cx="650" cy="90" rx="110" ry="65" fill="#0c1525" opacity=".6"/>
+      <!-- Planalto seguro -->
+      <ellipse cx="570" cy="430" rx="210" ry="85" fill="#0d1f0d" opacity=".55"/>
+      <text x="570" y="415" text-anchor="middle" fill="rgba(34,197,94,.18)" font-size="11" font-family="Space Mono,monospace" letter-spacing="2">PLANALTO SEMIÁRIDO</text>
+      <text x="570" y="430" text-anchor="middle" fill="rgba(34,197,94,.12)" font-size="9" font-family="Space Mono,monospace">cota elevada · fora da bacia</text>
+      <!-- River -->
+      <path d="M 572 18 C 554 50 534 70 514 92 C 494 114 474 128 454 146 C 434 164 414 178 394 194 C 374 210 354 224 334 240 C 314 256 294 270 274 286 C 254 302 234 316 214 332 C 194 348 174 362 154 378 C 134 394 114 408 94 422"
+        stroke="#1a5f96" stroke-width="14" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path d="M 572 18 C 554 50 534 70 514 92 C 494 114 474 128 454 146 C 434 164 414 178 394 194 C 374 210 354 224 334 240 C 314 256 294 270 274 286 C 254 302 234 316 214 332 C 194 348 174 362 154 378 C 134 394 114 408 94 422"
+        stroke="#ef4444" stroke-width="38" fill="none" stroke-linecap="round" opacity=".055"/>
+      <text x="454" y="136" fill="#ef4444" font-size="8" font-family="Space Mono,monospace" letter-spacing="2" opacity=".38" transform="rotate(-27,454,136)">ZONA INUNDAÇÃO</text>
+
+      <!-- BR-407 road highlight -->
+      <path d="M 170 392 L 188 422 L 222 450 L 290 462 L 362 470 L 440 472 L 512 468 L 592 462 L 660 456 L 703 452"
+        stroke="rgba(255,255,255,.06)" stroke-width="12" fill="none" stroke-linecap="round"/>
+
+      <!-- ESCAPE ROUTE: Petrolina → BR-407 → N1 → C1 Burrinhos → Pau Ferro → Rajada → Afrânio -->
+      <path class="escape-path on"
+        d="M 170 392 L 188 422 L 222 450"
+        stroke="#22c55e" stroke-width="3" fill="none" stroke-dasharray="10 5" stroke-linecap="round"/>
+      <path class="escape-path on"
+        d="M 222 450 L 290 462 L 362 470"
+        stroke="#22c55e" stroke-width="3" fill="none" stroke-dasharray="10 5" stroke-linecap="round"/>
+      <path class="escape-path on"
+        d="M 362 470 L 440 472 L 512 468"
+        stroke="#22c55e" stroke-width="3" fill="none" stroke-dasharray="10 5" stroke-linecap="round"/>
+      <path class="escape-path on"
+        d="M 512 468 L 592 462 L 660 456 L 703 452"
+        stroke="#22c55e" stroke-width="3.5" fill="none" stroke-dasharray="10 5" stroke-linecap="round"
+        marker-end="url(#ag2)"/>
+
+      <!-- BR-407 badge -->
+      <rect x="186" y="425" width="44" height="15" fill="rgba(0,0,0,.8)" rx="2" stroke="rgba(34,197,94,.5)" stroke-width="1"/>
+      <text x="208" y="436" text-anchor="middle" fill="#22c55e" font-size="8" font-family="Space Mono,monospace" font-weight="700">BR-407</text>
+
+      <!-- Waypoint dots -->
+      <circle cx="222" cy="450" r="5" fill="#22c55e" opacity=".8"/>
+      <circle cx="362" cy="470" r="5" fill="#22c55e" opacity=".8"/>
+      <circle cx="440" cy="472" r="6" fill="#22c55e" opacity=".85"/>
+      <circle cx="512" cy="468" r="5" fill="#22c55e" opacity=".8"/>
+      <circle cx="592" cy="462" r="6" fill="#22c55e" opacity=".85"/>
+
+      <!-- Waypoint labels -->
+      <text x="222" y="442" text-anchor="middle" fill="#22c55e" font-size="9" font-family="Space Mono,monospace">N1</text>
+      <text x="362" y="462" text-anchor="middle" fill="#22c55e" font-size="8" font-family="Space Mono,monospace">C1</text>
+      <text x="440" y="463" text-anchor="middle" fill="#22c55e" font-size="9" font-family="Space Mono,monospace">Burrinhos</text>
+      <text x="512" y="459" text-anchor="middle" fill="#22c55e" font-size="9" font-family="Space Mono,monospace">Pau Ferro</text>
+      <text x="592" y="453" text-anchor="middle" fill="#22c55e" font-size="9" font-family="Space Mono,monospace">Rajada</text>
+
+      <!-- Cities -->
+      <g transform="translate(128,365)">
+        <circle r="9" fill="#dc2626" stroke="#f87171" stroke-width="2" filter="url(#g2)"/>
+        <text y="-14" text-anchor="middle" fill="#fca5a5" font-size="10" font-family="DM Sans,sans-serif" font-weight="700">Juazeiro</text>
+        <text y="21" text-anchor="middle" fill="#ef4444" font-size="7" font-family="Space Mono,monospace">⚠ INUNDADO</text>
+      </g>
+      <g transform="translate(170,392)">
+        <circle r="9" fill="#f59e0b" stroke="#fcd34d" stroke-width="2" filter="url(#g2)"/>
+        <text y="-14" text-anchor="middle" fill="#fcd34d" font-size="10" font-family="DM Sans,sans-serif" font-weight="700">Petrolina ★</text>
+        <text y="21" text-anchor="middle" fill="#f59e0b" font-size="7" font-family="Space Mono,monospace">SAIR AGORA</text>
+      </g>
+      <!-- Afrânio -->
+      <g transform="translate(703,452)">
+        <circle r="11" fill="#15803d" stroke="#4ade80" stroke-width="2" filter="url(#g2)"/>
+        <text y="-16" text-anchor="middle" fill="#4ade80" font-size="12" font-family="DM Sans,sans-serif" font-weight="700">Afrânio</text>
+        <text y="23" text-anchor="middle" fill="#22c55e" font-size="7" font-family="Space Mono,monospace">✓ ZONA SEGURA</text>
+      </g>
+      <!-- Sobradinho dam context -->
+      <rect x="488" y="122" width="50" height="11" fill="#374151" rx="2" stroke="#6b7280" stroke-width="1"/>
+      <text x="513" y="116" text-anchor="middle" fill="#9ca3af" font-size="8" font-family="Space Mono,monospace">SOBRADINHO</text>
+      <!-- distance -->
+      <line x1="170" y1="494" x2="703" y2="494" stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="4 3"/>
+      <text x="436" y="504" text-anchor="middle" fill="#3d5570" font-size="8" font-family="Space Mono,monospace">~140 km via BR-407</text>
+      <line x1="170" y1="490" x2="170" y2="498" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+      <line x1="703" y1="490" x2="703" y2="498" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+      <!-- Compass -->
+      <g transform="translate(726,28)"><circle r="16" fill="rgba(6,9,16,.85)" stroke="rgba(66,165,245,.2)" stroke-width="1"/><text y="-4" text-anchor="middle" fill="white" font-size="9" font-family="Space Mono,monospace" font-weight="700">N</text><line x1="0" y1="-11" x2="0" y2="-5" stroke="white" stroke-width="1.5"/><text y="11" text-anchor="middle" fill="#3d5570" font-size="7" font-family="Space Mono,monospace">S</text></g>
+      <!-- Time budget box -->
+      <rect x="30" y="30" width="210" height="72" fill="rgba(6,9,16,.88)" rx="6" stroke="rgba(245,158,11,.3)" stroke-width="1"/>
+      <text x="44" y="52" fill="#f59e0b" font-size="9" font-family="Space Mono,monospace" letter-spacing="2">JANELA DE FUGA</text>
+      <text x="44" y="72" fill="white" font-size="24" font-family="Bebas Neue,sans-serif" letter-spacing="3">~45 MINUTOS</text>
+      <text x="44" y="86" fill="#3d5570" font-size="8" font-family="Space Mono,monospace">após o alerta · barragem→Petrolina: ~1h40</text>
+    </svg>
+  </div>
+
+  <div class="fuga-sidebar">
+    <div class="sb-blk">
+      <div class="sb-lbl">Rota BR-407</div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.7;">Sentido sul — planalto semiárido elevado, fora da bacia de inundação do São Francisco.</div>
+    </div>
+    <div style="padding:14px 0 0;">
+      <div class="stop-card origin-stop" id="fstop-0">
+        <div class="stop-num">0</div>
+        <div class="stop-nm">Petrolina</div>
+        <div class="stop-meta">Pegar BR-407 sentido sul</div>
+        <span class="stop-tag tag-origin">Sair imediatamente</span>
+      </div>
+      <div class="stop-card" id="fstop-1">
+        <div class="stop-num">1</div>
+        <div class="stop-nm">N1</div>
+        <div class="stop-meta">BR-407 · ~20 km · ~15 min</div>
+        <span class="stop-tag tag-wp">Referência BR-407</span>
+      </div>
+      <div class="stop-card" id="fstop-2">
+        <div class="stop-num">2</div>
+        <div class="stop-nm">C1 Burrinhos</div>
+        <div class="stop-meta">~45 km · ~30 min</div>
+        <span class="stop-tag tag-wp">Continuar sem parar</span>
+      </div>
+      <div class="stop-card" id="fstop-3">
+        <div class="stop-num">3</div>
+        <div class="stop-nm">Pau Ferro</div>
+        <div class="stop-meta">~65 km · ~45 min</div>
+        <span class="stop-tag tag-wp">Continuar sem parar</span>
+      </div>
+      <div class="stop-card" id="fstop-4">
+        <div class="stop-num">4</div>
+        <div class="stop-nm">Rajada</div>
+        <div class="stop-meta">~90 km · ~60 min</div>
+        <span class="stop-tag tag-wp">Cota elevada · mais seguro</span>
+      </div>
+      <div class="stop-card dest-stop" id="fstop-5">
+        <div class="stop-num">✓</div>
+        <div class="stop-nm">Afrânio</div>
+        <div class="stop-meta">~140 km · ~95 min</div>
+        <span class="stop-tag tag-safe">Zona segura confirmada</span>
+      </div>
+    </div>
+    
+    <!-- CRONÔMETRO DE FUGA -->
+    <div class="fuga-crono">
+      <div class="crono-label">⏱ Cronômetro de fuga</div>
+      <div class="crono-display">
+        <div class="crono-digits" id="crono-d">00:00</div>
+      </div>
+      <div class="crono-unit">min : seg decorridos</div>
+      <div class="crono-bar-wrap">
+        <div class="crono-bar" id="crono-bar"></div>
+      </div>
+      <div class="crono-status red" id="crono-status">Aguardando início</div>
+      <div class="crono-stops">
+        <div class="crono-stop" id="cs-0"><div class="crono-stop-dot"></div><div class="crono-stop-name">Petrolina</div><div class="crono-stop-time">0 min</div></div>
+        <div class="crono-stop" id="cs-1"><div class="crono-stop-dot"></div><div class="crono-stop-name">N1</div><div class="crono-stop-time">~15 min</div></div>
+        <div class="crono-stop" id="cs-2"><div class="crono-stop-dot"></div><div class="crono-stop-name">C1 Burrinhos</div><div class="crono-stop-time">~30 min</div></div>
+        <div class="crono-stop" id="cs-3"><div class="crono-stop-dot"></div><div class="crono-stop-name">Pau Ferro</div><div class="crono-stop-time">~45 min</div></div>
+        <div class="crono-stop" id="cs-4"><div class="crono-stop-dot"></div><div class="crono-stop-name">Rajada</div><div class="crono-stop-time">~60 min</div></div>
+        <div class="crono-stop" id="cs-5"><div class="crono-stop-dot"></div><div class="crono-stop-name">Afrânio ✓</div><div class="crono-stop-time">~95 min</div></div>
+      </div>
+      <div class="crono-btns">
+        <button class="crono-btn crono-btn-go" id="crono-btn" onclick="cronoStart()">▶ Iniciar fuga</button>
+        <button class="crono-btn crono-btn-rst" onclick="cronoReset()">↺</button>
+      </div>
+    </div>
+
+    <div class="fuga-alert">
+      <div class="fuga-alert-title">⚠ Regras de fuga</div>
+      <div class="fuga-alert-body">
+        • Nunca seguir em direção ao rio<br>
+        • Evitar rodovias às margens do São Francisco<br>
+        • Priorizar cotas acima de 392 m<br>
+        • Janela real: ~30–45 min após o alerta<br>
+        • Não retornar para buscar pertences
+      </div>
+    </div>
+    <div class="sb-blk">
+      <div class="sr"><span class="sr-l">Via</span><span class="sr-v" style="font-size:11px">BR-407 Sul</span></div>
+      <div class="sr"><span class="sr-l">Distância total</span><span class="sr-v">~140 km</span></div>
+      <div class="sr"><span class="sr-l">Tempo estimado</span><span class="sr-v">~95 min</span></div>
+      <div class="sr"><span class="sr-l">Janela disponível</span><span class="sr-v" style="color:var(--warn)">~45 min</span></div>
+      <div class="sr"><span class="sr-l">Altitude segura</span><span class="sr-v green">>392 m</span></div>
+    </div>
+  </div>
+  </div><!-- mapa+sidebar wrapper -->
+</div><!-- s-fuga -->
+
+</div><!-- .screens -->
+
+<div class="footer">
+  <div class="leg">
+    <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div>Inundação crítica</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#f59e0b"></div>Alerta</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1a5f96"></div>Frente d'água</div>
+    <div class="leg-item"><div class="leg-line" style="background:#22c55e"></div>Rota BR-407</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#7f1d1d"></div>20–30m submerso</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#22c55e"></div>>392m seguro</div>
+  </div>
+  <div class="foot-note">SIMULAÇÃO HIPOTÉTICA · CHESF / ANA / HEC-RAS · Fins educativos</div>
+</div>
+</div><!-- .shell -->
+
+<script>
+// ════════════════════════════════════════════
+// ESTADO GLOBAL
+// ════════════════════════════════════════════
+let running=false, timerInt=null, simSec=0;
+let bldOpen=false;
+let cronoRunning=false, cronoInt=null, cronoSec=0;
+
+// ════════════════════════════════════════════
+// NAVEGAÇÃO ENTRE TELAS
+// ════════════════════════════════════════════
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+  document.getElementById('tab-'+id).classList.add('active');
+  if(id==='prof') setTimeout(animateBars, 300);
+}
+
+// ════════════════════════════════════════════
+// TELA 1: SIMULAÇÃO DE RUPTURA
+// ════════════════════════════════════════════
+const phases=[
+  {sec:3,  fw:'fw1', li:['li-cn','li-ss'], st:['st-cn','st-ss'], dots:['r-cn','r-ss'],
+   tls:['tl1','tl2'], tlcls:['danger','danger'],
+   vel:'~35 km/h', pop:'180.000', ct:2, tp:'~55 min',
+   ph:'Zona 0 — Sobradinho submersa', col:'red',
+   msg:'RUPTURA CONFIRMADA — EVACUAR IMEDIATAMENTE'},
+  {sec:7,  fw:'fw2', li:['li-rm'], st:['st-rm'], dots:['r-rm'],
+   tls:['tl3'], tlcls:['warn'],
+   vel:'~30 km/h', pop:'380.000', ct:4, tp:'~40 min',
+   ph:'Zona 1 — Carnaíba & Mandacaru', col:'red',
+   msg:'CARNAÍBA DO SERTÃO — ZONA DE INUNDAÇÃO'},
+  {sec:11, fw:'fw3', li:['li-xx','li-br'], st:['st-xx','st-br'], dots:['r-xx','r-br'],
+   tls:['tl4'], tlcls:['warn'],
+   vel:'~25 km/h', pop:'620.000', ct:6, tp:'~20 min',
+   ph:'Zona 2 — Curaçá & Maniçoba', col:'orange',
+   msg:'CURAÇÁ E MANIÇOBA EM ALERTA MÁXIMO'},
+  {sec:15, fw:'fw4', li:[], st:[], dots:[],
+   tls:[], tlcls:[],
+   vel:'~20 km/h', pop:'900.000', ct:7, tp:'~10 min',
+   ph:'Frente avança — Juazeiro/Petrolina', col:'red',
+   msg:'ONDA A 10 MIN DE JUAZEIRO E PETROLINA'},
+  {sec:19, fw:'fw5', li:['li-jz','li-pt'], st:['st-jz','st-pt'], dots:['r-jz','r-pt'],
+   tls:['tl5'], tlcls:['danger'],
+   vel:'~15 km/h', pop:'1.200.000+', ct:9, tp:'ATINGIDA',
+   ph:'IMPACTO CRÍTICO — Juazeiro & Petrolina', col:'red',
+   msg:'JUAZEIRO E PETROLINA — EMERGÊNCIA MÁXIMA'},
+];
+
+function startSim(){
+  if(running) return;
+  running=true;
+  document.getElementById('btn-ini').style.display='none';
+  startTimer();
+  phases.forEach((p,i)=>setTimeout(()=>runPhase(i), p.sec*400));
+}
+
+function runPhase(i){
+  const p=phases[i];
+  const fw=document.getElementById(p.fw);
+  if(fw) fw.classList.add('on');
+  p.li.forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hit');});
+  p.st.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='INUND.';});
+  p.dots.forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    const c=el.querySelector('circle');
+    if(c){c.setAttribute('fill','#ef4444');c.setAttribute('stroke','#fca5a5');}
+    el.querySelectorAll('text').forEach(t=>t.setAttribute('fill','#fca5a5'));
+  });
+  p.tls.forEach((id,j)=>{
+    const el=document.getElementById(id);
+    if(el){el.classList.add('on'); el.classList.add(p.tlcls[j]||'danger');}
+  });
+  const pn=document.getElementById('phase-n');
+  pn.textContent=p.ph; pn.className='phase-n '+p.col;
+  document.getElementById('sv-pop').textContent=p.pop;
+  document.getElementById('sv-ct').textContent=p.ct+'/9';
+  document.getElementById('sv-vel').textContent=p.vel;
+  document.getElementById('sv-tp').textContent=p.tp;
+  document.getElementById('prog-f').style.width=(p.ct/9*100)+'%';
+  showNotif('notif1', p.msg);
+  if(i===4){
+    const ip=document.getElementById('impact-panel');if(ip)setTimeout(()=>ip.classList.add('show'),600);
+    document.getElementById('sv-jan').textContent='EXPIRADA';
+    document.getElementById('sv-jan').className='sr-v red';
+    clearInterval(timerInt);
+  }
+}
+
+function startTimer(){
+  timerInt=setInterval(()=>{
+    simSec++;
+    const h=Math.floor(simSec/3600).toString().padStart(2,'0');
+    const m=Math.floor((simSec%3600)/60).toString().padStart(2,'0');
+    const s=(simSec%60).toString().padStart(2,'0');
+    document.getElementById('timer').textContent=h+':'+m+':'+s;
+  },1000);
+}
+
+function showNotif(id, msg){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.textContent=msg; el.className='notif';
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 3500);
+}
+
+function resetSim(){
+  clearInterval(timerInt); running=false; simSec=0;
+  document.getElementById('timer').textContent='00:00:00';
+  document.getElementById('phase-n').textContent='Aguardando início';
+  document.getElementById('phase-n').className='phase-n';
+  document.getElementById('btn-ini').style.display='block';
+  ['sv-pop','sv-vel','sv-tp'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
+  document.getElementById('sv-ct').textContent='0/9';
+  document.getElementById('sv-jan').textContent='45 min';
+  document.getElementById('sv-jan').className='sr-v green';
+  document.getElementById('prog-f').style.width='0%';
+  for(let i=1;i<=5;i++){const w=document.getElementById('fw'+i);if(w)w.classList.remove('on');}
+  ['li-cn','li-ss','li-rm','li-xx','li-br','li-jz','li-pt'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.classList.remove('hit');
+  });
+  ['st-cn','st-ss','st-rm','st-xx','st-br','st-jz','st-pt'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.textContent='—';
+  });
+  ['r-cn','r-ss','r-rm','r-xx','r-br'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    const c=el.querySelector('circle');
+    if(c){c.setAttribute('fill','#3d5570');c.setAttribute('stroke','#64748b');}
+    el.querySelectorAll('text').forEach(t=>t.setAttribute('fill','#94a3b8'));
+  });
+  ['r-jz','r-pt'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    const c=el.querySelector('circle');
+    if(c){c.setAttribute('fill','#2563eb');c.setAttribute('stroke','#60a5fa');}
+    el.querySelectorAll('text').forEach(t=>t.setAttribute('fill','#93c5fd'));
+  });
+  const ip=document.getElementById('impact-panel');if(ip)ip.classList.remove('show');
+  ['tl1','tl2','tl3','tl4','tl5'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.classList.remove('on','danger','warn','safe');
+  });
+}
+
+// ════════════════════════════════════════════
+// TELA 2: PROFUNDIDADE — tooltip e barras
+// ════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', ()=>{
+  const svg=document.getElementById('prof-svg');
+  if(svg){
+    svg.addEventListener('mousemove', function(e){
+      const tt=document.getElementById('tt');
+      if(tt && tt.style.display==='block'){
+        const box=this.closest('.prof-map').getBoundingClientRect();
+        let x=e.clientX-box.left+12, y=e.clientY-box.top+12;
+        if(x+200>box.width) x=x-215;
+        if(y+80>box.clientHeight) y=y-90;
+        tt.style.left=x+'px'; tt.style.top=y+'px';
+      }
+    });
+  }
+  document.querySelectorAll('.dz').forEach(el=>{
+    el.addEventListener('mouseenter', function(){
+      const tt=document.getElementById('tt');
+      document.getElementById('tt-nm').textContent=this.dataset.n;
+      document.getElementById('tt-dp').textContent=this.dataset.d;
+      document.getElementById('tt-ct').textContent=this.dataset.c;
+      tt.style.display='block';
+    });
+    el.addEventListener('mouseleave', ()=>{
+      document.getElementById('tt').style.display='none';
+    });
+  });
+});
+
+function animateBars(){
+  document.querySelectorAll('.dbar').forEach(b=>{
+    b.style.width=(b.dataset.w||'0')+'%';
+  });
+}
+
+function toggleBld(){
+  bldOpen=!bldOpen;
+  const water=document.getElementById('bld-water');
+  const btn=document.getElementById('bld-btn');
+  if(water){
+    const vis=document.getElementById('bld-vis');
+    const h=vis ? vis.offsetHeight : 110;
+    water.style.height=bldOpen ? Math.round(h*0.84)+'px' : '0';
+  }
+  if(btn) btn.textContent=bldOpen ? "Remover nível d'água" : "Simular nível d'água";
+}
+
+// ════════════════════════════════════════════
+// TELA 3: CRONÔMETRO DE FUGA
+// ════════════════════════════════════════════
+const CRONO_STOPS=[
+  {id:'cs-0', sec:0},
+  {id:'cs-1', sec:900},
+  {id:'cs-2', sec:1800},
+  {id:'cs-3', sec:2700},
+  {id:'cs-4', sec:3600},
+  {id:'cs-5', sec:5700},
+];
+const CRONO_TOTAL=5700;
+
+function cronoStart(){
+  if(cronoRunning) return;
+  cronoRunning=true;
+  const btn=document.getElementById('crono-btn');
+  if(btn){ btn.textContent='⏸ Em fuga...'; btn.classList.add('running'); }
+  const el0=document.getElementById('cs-0');
+  if(el0) el0.classList.add('reached');
+  const st=document.getElementById('crono-status');
+  if(st){ st.textContent='EM FUGA — BR-407 SUL'; st.className='crono-status warn'; }
+  cronoInt=setInterval(updateCrono,1000);
+}
+
+function updateCrono(){
+  cronoSec++;
+  const m=Math.floor(cronoSec/60).toString().padStart(2,'0');
+  const s=(cronoSec%60).toString().padStart(2,'0');
+  const dig=document.getElementById('crono-d');
+  if(dig){
+    dig.textContent=m+':'+s;
+    dig.className='crono-digits'+(cronoSec>=3600?' safe':cronoSec>=1800?' warn':'');
+  }
+  // barra regressiva
+  const pct=Math.max(0,100-(cronoSec/CRONO_TOTAL*100));
+  const bar=document.getElementById('crono-bar');
+  if(bar){
+    bar.style.width=pct+'%';
+    bar.style.background=pct>60?'var(--danger)':pct>25?'var(--warn)':'var(--safe)';
+  }
+  // paradas
+  let lastReached=0;
+  CRONO_STOPS.forEach((stop,i)=>{
+    if(cronoSec>=stop.sec){
+      const el=document.getElementById(stop.id);
+      if(el){ el.classList.remove('current'); el.classList.add('reached'); }
+      lastReached=i;
+    }
+  });
+  const nextIdx=lastReached+1;
+  if(nextIdx<CRONO_STOPS.length){
+    document.querySelectorAll('.crono-stop').forEach(e=>e.classList.remove('current'));
+    const nextEl=document.getElementById(CRONO_STOPS[nextIdx].id);
+    if(nextEl && !nextEl.classList.contains('reached')) nextEl.classList.add('current');
+  }
+  // status
+  const st=document.getElementById('crono-status');
+  if(!st) return;
+  if(cronoSec>=CRONO_TOTAL){
+    st.textContent='✓ AFRÂNIO — ZONA SEGURA ATINGIDA';
+    st.className='crono-status safe';
+    if(dig) dig.className='crono-digits safe';
+    clearInterval(cronoInt); cronoRunning=false;
+    const btn=document.getElementById('crono-btn');
+    if(btn){ btn.textContent='✓ Em segurança'; }
+  } else {
+    const janela=Math.max(0,45*60-cronoSec);
+    if(janela>0){
+      const jm=Math.floor(janela/60);
+      const js=(janela%60).toString().padStart(2,'0');
+      st.textContent='JANELA: '+jm+'m '+js+'s restantes';
+      st.className='crono-status'+(janela>900?' warn':' red');
+    } else {
+      st.textContent='⚠ ONDA JÁ EM PETROLINA';
+      st.className='crono-status red';
+    }
+  }
+}
+
+function cronoReset(){
+  clearInterval(cronoInt); cronoRunning=false; cronoSec=0;
+  const dig=document.getElementById('crono-d');
+  if(dig){ dig.textContent='00:00'; dig.className='crono-digits'; }
+  const bar=document.getElementById('crono-bar');
+  if(bar){ bar.style.width='100%'; bar.style.background='var(--danger)'; }
+  const st=document.getElementById('crono-status');
+  if(st){ st.textContent='Aguardando início'; st.className='crono-status red'; }
+  const btn=document.getElementById('crono-btn');
+  if(btn){ btn.textContent='▶ Iniciar fuga'; btn.classList.remove('running'); }
+  document.querySelectorAll('.crono-stop').forEach(e=>e.classList.remove('reached','current'));
+}
+</script>
+
+  <script>
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', ()=>{
+        navigator.serviceWorker.register('sw.js')
+          .then(r=>console.log('SW registrado'))
+          .catch(e=>console.log('SW erro:', e));
+      });
+    }
+  </script>
+</body>
+</html>
